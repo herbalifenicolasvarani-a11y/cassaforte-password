@@ -631,7 +631,7 @@
     </div>
 </div>
 
-<div id="toast" class="toast">
+<div id="stepUpSecretInput">
     <i class="fa-solid fa-circle-check"></i> <span id="toastMsg">Copiato negli appunti!</span>
 </div>
 
@@ -860,7 +860,7 @@
  // Rimosso blur accidentale per evitare blocchi mentre si premono i pulsanti
 
  initLockScreen();
-    async function getDerivedVaultKey(email, masterKey) {
+    function getDerivedVaultKey(email, masterKey) {
         return CryptoJS.SHA256(email.trim().toLowerCase() + '::' + masterKey).toString();
     }
 
