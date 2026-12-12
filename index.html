@@ -484,14 +484,11 @@
         <h2 id="lockTitle" style="margin-bottom: 6px;">Accedi alla Cassaforte</h2>
         <p id="lockSubtitle" style="color: #94a3b8; font-size: 0.88rem; margin-bottom: 18px;">I tuoi dati sono cifrati sul dispositivo e salvati nel cloud sicuro.</p>
 
-        <!-- Campi Login Cloud (Firebase) -->
-        <div id="cloudLoginFields" style="text-align: left; margin-bottom: 12px;">
-            <input type="email" id="authEmail" class="form-control" placeholder="La tua Email (es. nome@gmail.com)" style="margin-bottom: 10px;">
-            <input type="password" id="authCloudPass" class="form-control" placeholder="Password Account Cloud (min. 6 caratteri)" style="margin-bottom: 10px;">
-        </div>
-
-        <!-- Chiave di decifratura (Master Password) -->
-        <input type="password" id="masterPassInput" class="form-control" placeholder="Master Password (chiave segreta dati)" style="margin-bottom: 14px; text-align: center; border-color: #3b82f6;" onkeydown="if(event.key==='Enter') handleAccess(false)">
+        <!-- Accesso unico: Email + Password / Master Password collegata -->
+     <div style="text-align: left; margin-bottom: 12px;">
+         <input type="email" id="authEmail" class="form-control" placeholder="La tua Email (es. nome@gmail.com)" style="margin-bottom: 10px;">
+         <input type="password" id="masterPassInput" class="form-control" placeholder="La tua Password / Master Password (min. 6 caratteri)" style="margin-bottom: 14px; border-color: #3b82f6;" onkeydown="if(event.key==='Enter') handleAccess(false)">
+     </div>
 
         <button type="button" class="btn-add" style="width: 100%; justify-content: center;" onclick="handleAccess(false)">
             <i class="fa-solid fa-right-to-bracket"></i> <span id="lockBtnText">Entra e Decifra</span>
@@ -860,46 +857,95 @@
      triggerImmediateLock();
  });
 
- window.addEventListener('blur', () => {
-     triggerImmediateLock();
- });
+ // Rimosso blur accidentale per evitare blocchi mentre si premono i pulsanti
 
  initLockScreen();
+    async function getDerivedVaultKey(email, masterKey) {
+        return CryptoJS.SHA256(email.trim().toLowerCase() + '::' + masterKey).toString();
+    }
+
     async function handleAccess(isNewUser) {
         document.getElementById('lockError').style.display = 'none';
+        const email = document.getElementById('authEmail').value.trim();
         const masterKey = document.getElementById('masterPassInput').value;
 
-        if (!masterKey || masterKey.length < 4) {
-            showLockError('Inserisci una Master Password di almeno 4 caratteri.');
+        if (!email || !email.includes('@')) {
+            showLockError('Inserisci la tua Email.');
             return;
         }
+        if (!masterKey || masterKey.length < 6) {
+            showLockError('Inserisci una Password / Master Password di almeno 6 caratteri.');
+            return;
+        }
+
+        const vaultSecret = getDerivedVaultKey(email, masterKey);
 
         if (!isFirebaseConfigured) {
-            unlockLocalOnly(masterKey);
-            return;
-        }
-
-        const email = document.getElementById('authEmail').value.trim();
-        const cloudPass = document.getElementById('authCloudPass').value;
-
-        if (!email || !cloudPass) {
-            showLockError('Inserisci Email e Password dell\'account Cloud.');
+            unlockLocalOnlyForEmail(email, vaultSecret, isNewUser);
             return;
         }
 
         try {
             let userCred;
             if (isNewUser) {
-                userCred = await fbAuth.createUserWithEmailAndPassword(email, cloudPass);
+                userCred = await fbAuth.createUserWithEmailAndPassword(email, masterKey);
             } else {
-                userCred = await fbAuth.signInWithEmailAndPassword(email, cloudPass);
+                userCred = await fbAuth.signInWithEmailAndPassword(email, masterKey);
             }
             currentUserUid = userCred.user.uid;
-            currentMasterKey = masterKey;
+            currentMasterKey = vaultSecret;
             await loadFromCloudOrLocal(isNewUser);
+            sendAccessNotification(email);
         } catch (err) {
-            showLockError('Errore accesso Cloud: ' + err.message);
+            showLockError('Accesso non riuscito: controlla Email e Password.');
         }
+    }
+
+    function unlockLocalOnlyForEmail(email, vaultSecret, isNewUser) {
+        const safeEmail = email.toLowerCase();
+        const checkKey = 'nik_vault_check_' + safeEmail;
+        const dataKey = 'nik_vault_data_' + safeEmail;
+        const existingCheck = localStorage.getItem(checkKey);
+
+        if (!existingCheck || isNewUser) {
+            localStorage.setItem(checkKey, encryptText('CASSAFORTE_OK', vaultSecret));
+            currentMasterKey = vaultSecret;
+            credentials = defaultData;
+            saveToStorageForEmail(safeEmail, dataKey);
+            document.getElementById('lockScreen').style.display = 'none';
+            updateBiometricButtons();
+            renderCards();
+            sendAccessNotification(email);
+            showToast('Cassaforte creata e cifrata!');
+            return;
+        }
+
+        if (decryptText(existingCheck, vaultSecret) !== 'CASSAFORTE_OK') {
+            showLockError('Email o Password errata per questa cassaforte!');
+            return;
+        }
+
+        currentMasterKey = vaultSecret;
+        const encryptedData = localStorage.getItem(dataKey);
+        credentials = [];
+        if (encryptedData) {
+            try {
+                credentials = JSON.parse(decryptText(encryptedData, currentMasterKey)) || [];
+            } catch (e) {
+                credentials = [];
+            }
+        }
+        document.getElementById('lockScreen').style.display = 'none';
+        updateBiometricButtons();
+        renderCards();
+        sendAccessNotification(email);
+        showToast('Cassaforte sbloccata!');
+    }
+
+    function saveToStorageForEmail(safeEmail, dataKey) {
+        if (!currentMasterKey) return;
+        const cipher = encryptText(JSON.stringify(credentials), currentMasterKey);
+        localStorage.setItem(dataKey || ('nik_vault_data_' + safeEmail), cipher);
     }
 
     async function loadFromCloudOrLocal(isNewUser) {
@@ -1167,16 +1213,18 @@
     }
 
     function confirmStepUpPin() {
-        const val = document.getElementById('stepUpSecretInput').value.trim();
+        const val = document.getElementById('stepUpSecretInput').value;
+        const email = document.getElementById('authEmail').value.trim();
         const item = credentials.find(c => c.id === pendingProtectedId);
-        const matchesMaster = currentMasterKey && val === currentMasterKey;
-        const matchesItemPinOrPass = item && item.password && val === item.password;
+        const derivedInput = email ? getDerivedVaultKey(email, val) : '';
+        const matchesMaster = currentMasterKey && derivedInput === currentMasterKey;
+        const matchesItemSecret = item && item.password && val === item.password;
 
-        if (val && (matchesMaster || matchesItemPinOrPass)) {
+        if (val && (matchesMaster || matchesItemSecret)) {
             runVerifiedAction();
         } else {
             const err = document.getElementById('stepUpError');
-            err.innerText = 'PIN o Master Password non corretti.';
+            err.innerText = 'Password o PIN non corretti.';
             err.style.display = 'block';
         }
     }
@@ -1399,6 +1447,36 @@
     function escapeQuotes(text) {
         if (!text) return '';
         return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+   
+    const EMAILJS_PUBLIC_KEY = ""; // Opzionale: inserisci la tua Public Key di EmailJS
+    const EMAILJS_SERVICE_ID = ""; // Opzionale: inserisci il tuo Service ID di EmailJS
+    const EMAILJS_TEMPLATE_ID = ""; // Opzionale: inserisci il tuo Template ID di EmailJS
+
+    function sendAccessNotification(userEmail) {
+        const nowText = new Date().toLocaleString('it-IT');
+        if (isFirebaseConfigured && fbDb && currentUserUid) {
+            fbDb.ref(`users/${currentUserUid}/accessLogs`).push({
+                email: userEmail,
+                timestamp: nowText,
+                device: navigator.userAgent
+            }).catch(() => {});
+        }
+        if (!EMAILJS_PUBLIC_KEY || !EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID) return;
+
+        fetch('https://api.emailjs.com/api/v1.0/email/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                service_id: EMAILJS_SERVICE_ID,
+                template_id: EMAILJS_TEMPLATE_ID,
+                user_id: EMAILJS_PUBLIC_KEY,
+                template_params: {
+                    to_email: userEmail,
+                    login_time: nowText
+                }
+            })
+        }).catch(() => {});
     }
 
     initLockScreen();
