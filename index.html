@@ -7,7 +7,7 @@
     <!-- PWA Manifest per installazione su telefono -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
-    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2889/2889676.png">
+    <link rel="apple-touch-icon" href="./icona_500.png">
     <!-- Icone moderne gratuite -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <!-- Crittografia AES-256 gratuita -->
@@ -842,26 +842,29 @@
         errorEl.style.display = 'block';
     }
 
-    function initLockScreen() {
-        const lockScreen = document.getElementById('lockScreen');
-        lockScreen.style.display = 'flex';
-        document.getElementById('lockError').style.display = 'none';
-        document.getElementById('masterPassInput').value = '';
+    function triggerImmediateLock() {
+     if (currentMasterKey) {
+         lockVault();
+     } else {
+         initLockScreen();
+     }
+ }
 
-        if (!isFirebaseConfigured) {
-            document.getElementById('cloudLoginFields').style.display = 'none';
-            document.getElementById('registerAccountBtn').style.display = 'none';
-            document.getElementById('lockSubtitle').innerText = 'Modalità Locale (inserisci Firebase per sincronizzare su tutti i dispositivi).';
-            document.getElementById('syncStatusText').innerText = 'Modalità Locale Cifrata (AES-256)';
-        } else {
-            document.getElementById('cloudLoginFields').style.display = 'block';
-            document.getElementById('registerAccountBtn').style.display = 'block';
-            document.getElementById('syncStatusText').innerText = 'Cloud Firebase + Crittografia AES-256';
-        }
+ document.addEventListener('visibilitychange', () => {
+     if (document.hidden) {
+         triggerImmediateLock();
+     }
+ });
 
-        updateBiometricButtons();
-    }
+ window.addEventListener('pageshow', () => {
+     triggerImmediateLock();
+ });
 
+ window.addEventListener('blur', () => {
+     triggerImmediateLock();
+ });
+
+ initLockScreen();
     async function handleAccess(isNewUser) {
         document.getElementById('lockError').style.display = 'none';
         const masterKey = document.getElementById('masterPassInput').value;
@@ -1070,7 +1073,7 @@
                         <span class="badge">${escapeHtml(item.category)}</span>
                     </div>
                     <div class="card-actions">
-                        <button class="icon-btn" title="Modifica" onclick="editCredential(${item.id})">
+                        <button class="icon-btn" title="Modifica" onclick="requestProtectedAction('edit', ${item.id})">
                             <i class="fa-solid fa-pen"></i>
                         </button>
                         <button class="icon-btn delete" title="Elimina" onclick="deleteCredential(${item.id})">
@@ -1098,7 +1101,7 @@
                         <div class="field-value">${escapeHtml(displayPass)}</div>
                     </div>
                     <div class="field-buttons">
-                        <button class="icon-btn" title="Mostra/Nascondi" onclick="togglePassword(${item.id})">
+                        <button class="icon-btn" title="Mostra/Nascondi" onclick="requestProtectedAction('eye', ${item.id})">
                             <i class="fa-solid ${eyeIcon}"></i>
                         </button>
                         <button class="icon-btn" title="Copia Password" onclick="copyText('${escapeQuotes(item.password)}', 'Password copiata!')">
@@ -1125,6 +1128,86 @@
             `;
             grid.appendChild(card);
         });
+    }
+    
+    let pendingProtectedAction = null;
+    let pendingProtectedId = null;
+
+    function requestProtectedAction(actionType, id) {
+        if (actionType === 'eye' && visiblePasswords[id]) {
+            togglePassword(id);
+            return;
+        }
+        pendingProtectedAction = actionType;
+        pendingProtectedId = id;
+        document.getElementById('stepUpTitle').innerText = actionType === 'eye' ? 'Mostra Password' : 'Modifica Credenziale';
+        document.getElementById('stepUpSecretInput').value = '';
+        document.getElementById('stepUpError').style.display = 'none';
+        const hasCred = localStorage.getItem(BIO_CRED_KEY) && localStorage.getItem(BIO_SECRET_KEY);
+        document.getElementById('stepUpBioBtn').style.display = (window.PublicKeyCredential && navigator.credentials && hasCred) ? 'flex' : 'none';
+        document.getElementById('stepUpModal').classList.add('active');
+        setTimeout(() => document.getElementById('stepUpSecretInput').focus(), 100);
+    }
+
+    function closeStepUpModal() {
+        pendingProtectedAction = null;
+        pendingProtectedId = null;
+        document.getElementById('stepUpModal').classList.remove('active');
+    }
+
+    function runVerifiedAction() {
+        const action = pendingProtectedAction;
+        const id = pendingProtectedId;
+        closeStepUpModal();
+        if (action === 'eye') {
+            togglePassword(id);
+        } else if (action === 'edit') {
+            editCredential(id);
+        }
+    }
+
+    function confirmStepUpPin() {
+        const val = document.getElementById('stepUpSecretInput').value.trim();
+        const item = credentials.find(c => c.id === pendingProtectedId);
+        const matchesMaster = currentMasterKey && val === currentMasterKey;
+        const matchesItemPinOrPass = item && item.password && val === item.password;
+
+        if (val && (matchesMaster || matchesItemPinOrPass)) {
+            runVerifiedAction();
+        } else {
+            const err = document.getElementById('stepUpError');
+            err.innerText = 'PIN o Master Password non corretti.';
+            err.style.display = 'block';
+        }
+    }
+
+    async function confirmStepUpBiometric() {
+        const rawIdBase64 = localStorage.getItem(BIO_CRED_KEY);
+        const encSecret = localStorage.getItem(BIO_SECRET_KEY);
+        if (!rawIdBase64 || !encSecret) return;
+
+        try {
+            const challenge = new Uint8Array(32);
+            window.crypto.getRandomValues(challenge);
+            const rawIdBytes = Uint8Array.from(atob(rawIdBase64), c => c.charCodeAt(0));
+
+            const assertion = await navigator.credentials.get({
+                publicKey: {
+                    challenge: challenge,
+                    allowCredentials: [{ id: rawIdBytes, type: 'public-key' }],
+                    userVerification: 'required',
+                    timeout: 60000
+                }
+            });
+
+            if (assertion && decryptText(encSecret, rawIdBase64)) {
+                runVerifiedAction();
+            }
+        } catch (err) {
+            const errorBox = document.getElementById('stepUpError');
+            errorBox.innerText = 'Verifica biometrica annullata o non riuscita.';
+            errorBox.style.display = 'block';
+        }
     }
 
     function togglePassword(id) {
