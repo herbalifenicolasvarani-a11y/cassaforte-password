@@ -877,9 +877,7 @@
         if (currentSessionEmail && !document.getElementById('authEmail').value) {
             document.getElementById('authEmail').value = currentSessionEmail;
         }
-        document.getElementById('syncStatusText').innerText = isFirebaseConfigured
-            ? 'Cloud Firebase + Crittografia AES-256'
-            : 'Modalità Locale Cifrata (AES-256)';
+        // Sottotitolo rimosso dall'intestazione
         updateBiometricButtons();
     }
 
@@ -998,6 +996,74 @@
         visiblePasswords = {};
         document.getElementById('cardsGrid').innerHTML = '';
         initLockScreen();
+    }
+
+    function exportEncryptedBackup() {
+        if (!credentials || credentials.length === 0) {
+            alert('Non ci sono credenziali da esportare.');
+            return;
+        }
+        const backupKey = prompt('Inserisci una Password / Chiave di Recupero per cifrare il file di backup (annotatela al sicuro):');
+        if (!backupKey || backupKey.trim().length < 4) {
+            alert('Inserisci una chiave di almeno 4 caratteri per creare il backup cifrato.');
+            return;
+        }
+
+        const payload = JSON.stringify({
+            exportedAt: new Date().toISOString(),
+            items: credentials
+        });
+        const cipher = encryptText(payload, backupKey.trim());
+        const blob = new Blob([cipher], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().split('T')[0];
+        a.href = url;
+        a.download = `cassaforte-backup-cifrato-${dateTag}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Backup cifrato scaricato!');
+    }
+
+    function importEncryptedBackup(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const cipherText = (e.target.result || '').trim();
+            if (!cipherText) {
+                alert('Il file di backup è vuoto.');
+                return;
+            }
+            const backupKey = prompt('Inserisci la Password / Chiave di Recupero usata per cifrare questo backup:');
+            if (!backupKey) return;
+
+            const decrypted = decryptText(cipherText, backupKey.trim());
+            if (!decrypted) {
+                alert('Chiave di backup errata o file non valido.');
+                return;
+            }
+
+            try {
+                const parsed = JSON.parse(decrypted);
+                const importedItems = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : null);
+                if (!importedItems) {
+                    alert('Formato del backup non riconosciuto.');
+                    return;
+                }
+                credentials = importedItems;
+                saveToStorage();
+                renderCards();
+                showToast('Backup ripristinato con successo!');
+            } catch (err) {
+                alert('Impossibile leggere i dati decifrati.');
+            }
+        };
+        reader.readAsText(file);
     }
 
     async function saveToStorage() {
