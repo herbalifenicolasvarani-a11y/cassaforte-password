@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Mia Cassaforte Digitale</title>
+    <!-- Icone moderne gratuite -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Crittografia AES-256 gratuita -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <meta name="theme-color" content="#0f172a">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --card-hover: #263349;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --accent: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        /* Intestazione */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            padding-bottom: 25px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 25px;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            background: linear-gradient(135deg, var(--primary), #8b5cf6);
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .logo-text h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .logo-text p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .btn-add {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-add:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+        }
+
+        /* Barra Ricerca e Menu a Tendina */
+        .search-bar-container {
+            display: grid;
+            grid-template-columns: 1fr 220px;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 650px) {
+            .search-bar-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-group i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .search-input, .category-select {
+            width: 100%;
+            padding: 14px 16px 14px 45px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .category-select {
+            padding-left: 16px;
+            cursor: pointer;
+        }
+
+        .search-input:focus, .category-select:focus {
+            border-color: var(--primary);
+        }
+
+        /* Griglia Schede Password */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            transition: all 0.2s;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .card:hover {
+            border-color: var(--primary);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .service-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background-color: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+            font-weight: 600;
+            display: inline-block;
+            margin-top: 4px;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            background: rgba(255,255,255,0.05);
+            border: none;
+            color: var(--text-muted);
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255,255,255,0.15);
+            color: white;
+        }
+
+        .icon-btn.delete:hover {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+
+        .field-box {
+            background-color: rgba(15, 23, 42, 0.6);
+            padding: 10px 12px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .field-info {
+            overflow: hidden;
+        }
+
+        .field-label {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .field-value {
+            font-size: 0.95rem;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+            font-family: monospace;
+        }
+
+        .field-buttons {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .expiry-tag {
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--accent);
+        }
+
+        .expiry-tag.warning {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+        }
+
+        .expiry-tag.expired {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--danger);
+        }
+
+        .notes-text {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            background: rgba(255,255,255,0.03);
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-style: italic;
+        }
+
+        /* Finestra Modale (Aggiungi / Modifica) */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            width: 100%;
+            max-width: 500px;
+            padding: 25px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 14px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: white;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary);
+        }
+
+        /* Box Generatore Password */
+        .generator-box {
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px dashed var(--primary);
+            border-radius: 12px;
+            padding: 14px;
+            margin-top: 8px;
+        }
+
+        .familiar-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        @media (max-width: 480px) {
+            .familiar-inputs {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .gen-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .btn-gen {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-gen.pin {
+            background: #8b5cf6;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 22px;
+        }
+
+        .btn-cancel {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 10px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .btn-save {
+            background: var(--accent);
+            border: none;
+            color: #064e3b;
+            padding: 10px 22px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        /* Avviso Copiato */
+        .toast {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background-color: var(--accent);
+            color: #064e3b;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-weight: 700;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: var(--text-muted);
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Schermata di Sblocco con Master Password e Telefono -->
+<div id="lockScreen" style="position: fixed; inset: 0; background: #0f172a; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 20px;">
+    <div style="background: #1e293b; border: 1px solid #334155; border-radius: 20px; max-width: 400px; width: 100%; padding: 28px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+        <div style="width: 60px; height: 60px; margin: 0 auto 16px; border-radius: 16px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 26px;">
+            <i class="fa-solid fa-lock"></i>
+        </div>
+        <h2 id="lockTitle" style="margin-bottom: 8px;">Sblocca Cassaforte</h2>
+        <p id="lockSubtitle" style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px;">Inserisci la tua Master Password per decifrare i dati.</p>
+        <input type="password" id="masterPassInput" class="form-control" placeholder="La tua Master Password..." style="margin-bottom: 14px; text-align: center;" onkeydown="if(event.key==='Enter') unlockVault()">
+        <button type="button" class="btn-add" style="width: 100%; justify-content: center;" onclick="unlockVault()">
+            <i class="fa-solid fa-key"></i> <span id="lockBtnText">Entra</span>
+        </button>
+        <button type="button" id="biometricUnlockBtn" class="btn-add" style="width: 100%; justify-content: center; margin-top: 10px; background: #10b981; box-shadow: none; display: none;" onclick="unlockWithBiometric()">
+            <i class="fa-solid fa-fingerprint"></i> Sblocca con Impronta / Volto / Telefono
+        </button>
+        <button type="button" id="setupBiometricBtn" class="btn-cancel" style="width: 100%; margin-top: 10px; display: none;" onclick="registerBiometric()">
+            <i class="fa-solid fa-mobile-screen-button"></i> Attiva Impronta / Sequenza Telefono
+        </button>
+        <p id="lockError" style="color: #ef4444; font-size: 0.85rem; margin-top: 12px; display: none;"></p>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Intestazione -->
+    <header>
+        <div class="logo-area">
+            <div class="logo-icon">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div class="logo-text">
+                <h1>Cassaforte Personale</h1>
+                <p>Archivio cifrato • Promemoria 3 mesi & Biometria</p>
+            </div>
+        </div>
+        <div class="header-buttons">
+            <button type="button" class="btn-add" style="background: #334155; box-shadow: none;" onclick="lockVault()" title="Blocca subito">
+                <i class="fa-solid fa-lock"></i> Blocca
+            </button>
+            <button type="button" class="btn-add" onclick="openModal()">
+                <i class="fa-solid fa-plus"></i> Nuova Password
+            </button>
+        </div>
+    </header>
+
+    <!-- Ricerca Veloce e Menu a Tendina -->
+    <div class="search-bar-container">
+        <div class="input-group">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="searchInput" class="search-input" placeholder="Cerca sito, programma, email (es. Firebase, GitHub...)" onkeyup="renderCards()">
+        </div>
+        <select id="categoryFilter" class="category-select" onchange="renderCards()">
+            <option value="TUTTI">📂 Tutte le categorie</option>
+            <option value="Sviluppo">💻 Sviluppo (Firebase/GitHub/Netlify)</option>
+            <option value="Email">✉️ Email & Account</option>
+            <option value="Banca/PIN">💳 Banca, Carte & PIN</option>
+            <option value="Lavoro">🛠️ Lavoro & Programmi</option>
+            <option value="Altro">🔑 Altro</option>
+        </select>
+    </div>
+
+    <!-- Elenco Schede -->
+    <div id="cardsGrid" class="cards-grid"></div>
+</div>
+
+<!-- Finestra Aggiungi / Modifica -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="modalTitle">Nuova Credenziale</h2>
+            <button class="icon-btn" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <input type="hidden" id="editId">
+
+        <div class="form-group">
+            <label>Sito, Programma o Servizio *</label>
+            <input type="text" id="serviceName" class="form-control" placeholder="Es. Firebase, Netlify, GitHub, Banca...">
+        </div>
+
+        <div class="form-group">
+            <label>Categoria (Menu a tendina)</label>
+            <select id="serviceCategory" class="form-control">
+                <option value="Sviluppo">💻 Sviluppo (Firebase/GitHub/Netlify)</option>
+                <option value="Email">✉️ Email & Account</option>
+                <option value="Banca/PIN">💳 Banca, Carte & PIN</option>
+                <option value="Lavoro">🛠️ Lavoro & Programmi</option>
+                <option value="Altro">🔑 Altro</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Email o Nome Utente</label>
+            <input type="text" id="serviceEmail" class="form-control" placeholder="es. tuamail@gmail.com">
+        </div>
+
+        <div class="form-group">
+            <label>Password o PIN *</label>
+            <input type="text" id="servicePassword" class="form-control" placeholder="Scrivi o genera qui sotto...">
+            
+            <!-- Generatore con Regola Familiare (Passo 2) -->
+            <div class="generator-box">
+                <div style="font-size: 0.85rem; color: #93c5fd; font-weight: 700; margin-bottom: 8px;">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Algoritmo Password Familiare
+                </div>
+
+                <div class="familiar-inputs">
+                    <input type="text" id="familiarWord" class="form-control" style="padding: 8px 10px; font-size: 0.88rem;" placeholder="Parola familiare (es. stelle)" onkeyup="previewFamiliar()">
+                    <input type="text" id="familiarNum" class="form-control" style="padding: 8px 10px; font-size: 0.88rem;" placeholder="Numero o simbolo (opz.)" onkeyup="previewFamiliar()">
+                </div>
+
+                <div id="familiarPreview" style="font-size: 0.8rem; color: #cbd5e1; margin-bottom: 8px; font-family: monospace;">
+                    Anteprima regola: scrivi una parola familiare sopra
+                </div>
+
+                <div class="gen-buttons">
+                    <button type="button" class="btn-gen" onclick="generateFamiliarPass(false)">
+                        <i class="fa-solid fa-key"></i> Crea da Regola
+                    </button>
+                    <button type="button" class="btn-gen" style="background: #0ea5e9;" onclick="generateFamiliarPass(true)">
+                        <i class="fa-solid fa-rotate"></i> Rigenera Variante
+                    </button>
+                    <button type="button" class="btn-gen pin" onclick="generatePin()">
+                        <i class="fa-solid fa-hashtag"></i> PIN 6 Cifre
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Data di Scadenza (Facoltativa)</label>
+            <input type="date" id="serviceExpiry" class="form-control">
+        </div>
+
+        <div class="form-group">
+            <label>Note extra (PIN secondari, codici recovery, link...)</label>
+            <textarea id="serviceNotes" class="form-control" rows="2" placeholder="Es. Codice recupero: 1234-5678"></textarea>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn-cancel" onclick="closeModal()">Annulla</button>
+            <button type="button" class="btn-save" onclick="saveCredential()"><i class="fa-solid fa-check"></i> Salva</button>
+        </div>
+    </div>
+</div>
+
+<!-- Notifica Copiato -->
+<div id="toast" class="toast">
+    <i class="fa-solid fa-circle-check"></i> <span id="toastMsg">Copiato negli appunti!</span>
+</div>
+
+<script>
+    const todayDefault = new Date().toISOString().split('T')[0];
+
+    // Dati iniziali di esempio per farti provare subito la grafica
+    const defaultData = [
+        {
+            id: 1,
+            service: "Firebase Console",
+            category: "Sviluppo",
+            email: "nik.dev@gmail.com",
+            password: "FireBase#2026!Sicura",
+            expiry: "2027-06-15",
+            notes: "Account principale per database app",
+            lastPasswordChange: todayDefault,
+            snoozeUntil: null
+        },
+        {
+            id: 2,
+            service: "Netlify Hosting",
+            category: "Sviluppo",
+            email: "nik.dev@gmail.com",
+            password: "NetLify$Web88!Deploy",
+            expiry: "",
+            notes: "Collegato a GitHub per pubblicazione siti",
+            lastPasswordChange: todayDefault,
+            snoozeUntil: null
+        },
+        {
+            id: 3,
+            service: "GitHub Repository",
+            category: "Sviluppo",
+            email: "nicolas-varani",
+            password: "GitHub*Code2026#Pass",
+            expiry: "2026-12-25",
+            notes: "Token valido fino a fine anno",
+            lastPasswordChange: todayDefault,
+            snoozeUntil: null
+        }
+    ];
+
+    // Sicurezza e Crittografia AES-256
+    const VAULT_STORAGE_KEY = 'nik_vault_encrypted_v2';
+    const VAULT_CHECK_KEY = 'nik_vault_check_v2';
+    const BIO_CRED_KEY = 'nik_vault_bio_cred_id';
+    const BIO_SECRET_KEY = 'nik_vault_bio_secret';
+
+    let currentMasterKey = null;
+    let credentials = [];
+    let visiblePasswords = {};
+
+    function encryptText(plainText, secretKey) {
+        return CryptoJS.AES.encrypt(plainText, secretKey).toString();
+    }
+
+    function decryptText(cipherText, secretKey) {
+        try {
+            const bytes = CryptoJS.AES.decrypt(cipherText, secretKey);
+            return bytes.toString(CryptoJS.enc.Utf8);
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function updateBiometricButtons() {
+        const hasCred = localStorage.getItem(BIO_CRED_KEY);
+        const bioBtn = document.getElementById('biometricUnlockBtn');
+        const setupBtn = document.getElementById('setupBiometricBtn');
+        const supportsWebAuthn = !!(window.PublicKeyCredential && navigator.credentials);
+
+        if (!supportsWebAuthn) {
+            bioBtn.style.display = 'none';
+            setupBtn.style.display = 'none';
+            return;
+        }
+
+        bioBtn.style.display = hasCred ? 'flex' : 'none';
+        setupBtn.style.display = currentMasterKey && !hasCred ? 'block' : 'none';
+    }
+
+    async function registerBiometric() {
+        if (!currentMasterKey) {
+            alert('Prima sblocca la cassaforte con la Master Password.');
+            return;
+        }
+        try {
+            const challenge = new Uint8Array(32);
+            window.crypto.getRandomValues(challenge);
+            const userId = new Uint8Array(16);
+            window.crypto.getRandomValues(userId);
+
+            const cred = await navigator.credentials.create({
+                publicKey: {
+                    challenge: challenge,
+                    rp: { name: 'Cassaforte Personale' },
+                    user: {
+                        id: userId,
+                        name: 'utente@cassaforte.local',
+                        displayName: 'Utente Cassaforte'
+                    },
+                    pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+                    authenticatorSelection: {
+                        authenticatorAttachment: 'platform',
+                        userVerification: 'required'
+                    },
+                    timeout: 60000
+                }
+            });
+
+            if (cred) {
+                const rawIdBase64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+                localStorage.setItem(BIO_CRED_KEY, rawIdBase64);
+                localStorage.setItem(BIO_SECRET_KEY, encryptText(currentMasterKey, rawIdBase64));
+                updateBiometricButtons();
+                showToast('Sblocco con telefono attivato!');
+            }
+        } catch (err) {
+            alert('Sblocco del dispositivo non completato o non supportato su questo indirizzo (serve HTTPS o localhost).');
+        }
+    }
+
+    async function unlockWithBiometric() {
+        const rawIdBase64 = localStorage.getItem(BIO_CRED_KEY);
+        const encSecret = localStorage.getItem(BIO_SECRET_KEY);
+        if (!rawIdBase64 || !encSecret) return;
+
+        try {
+            const challenge = new Uint8Array(32);
+            window.crypto.getRandomValues(challenge);
+            const rawIdBytes = Uint8Array.from(atob(rawIdBase64), c => c.charCodeAt(0));
+
+            const assertion = await navigator.credentials.get({
+                publicKey: {
+                    challenge: challenge,
+                    allowCredentials: [{ id: rawIdBytes, type: 'public-key' }],
+                    userVerification: 'required',
+                    timeout: 60000
+                }
+            });
+
+            if (assertion) {
+                const recoveredKey = decryptText(encSecret, rawIdBase64);
+                if (recoveredKey) {
+                    document.getElementById('masterPassInput').value = recoveredKey;
+                    unlockVault();
+                }
+            }
+        } catch (err) {
+            const errorEl = document.getElementById('lockError');
+            errorEl.innerText = 'Verifica biometrica o sequenza annullata.';
+            errorEl.style.display = 'block';
+        }
+    }
+
+    function initLockScreen() {
+        const hasVault = localStorage.getItem(VAULT_CHECK_KEY);
+        const lockScreen = document.getElementById('lockScreen');
+        lockScreen.style.display = 'flex';
+        document.getElementById('lockError').style.display = 'none';
+        document.getElementById('masterPassInput').value = '';
+        updateBiometricButtons();
+
+        if (!hasVault) {
+            document.getElementById('lockTitle').innerText = 'Crea la tua Master Password';
+            document.getElementById('lockSubtitle').innerText = 'Scegli una chiave segreta forte: servirà per cifrare e sbloccare i tuoi dati.';
+            document.getElementById('lockBtnText').innerText = 'Crea e Cifra Cassaforte';
+        } else {
+            document.getElementById('lockTitle').innerText = 'Sblocca Cassaforte';
+            document.getElementById('lockSubtitle').innerText = 'Inserisci la tua Master Password per accedere.';
+            document.getElementById('lockBtnText').innerText = 'Sblocca';
+        }
+    }
+
+    function unlockVault() {
+        const inputKey = document.getElementById('masterPassInput').value;
+        const errorEl = document.getElementById('lockError');
+
+        if (!inputKey || inputKey.length < 4) {
+            errorEl.innerText = 'Inserisci una Master Password di almeno 4 caratteri.';
+            errorEl.style.display = 'block';
+            return;
+        }
+
+        const existingCheck = localStorage.getItem(VAULT_CHECK_KEY);
+
+        if (!existingCheck) {
+            const checkCipher = encryptText('CASSAFORTE_OK', inputKey);
+            localStorage.setItem(VAULT_CHECK_KEY, checkCipher);
+            currentMasterKey = inputKey;
+            credentials = defaultData;
+            saveToStorage();
+            document.getElementById('lockScreen').style.display = 'none';
+            renderCards();
+            showToast('Cassaforte creata e cifrata!');
+            return;
+        }
+
+        const decryptedCheck = decryptText(existingCheck, inputKey);
+        if (decryptedCheck !== 'CASSAFORTE_OK') {
+            errorEl.innerText = 'Master Password errata! Riprova.';
+            errorEl.style.display = 'block';
+            return;
+        }
+
+        currentMasterKey = inputKey;
+        const encryptedData = localStorage.getItem(VAULT_STORAGE_KEY);
+        if (encryptedData) {
+            const decryptedJson = decryptText(encryptedData, currentMasterKey);
+            try {
+                credentials = JSON.parse(decryptedJson) || [];
+            } catch (e) {
+                credentials = [];
+            }
+        } else {
+            credentials = [];
+        }
+
+        document.getElementById('lockScreen').style.display = 'none';
+        renderCards();
+        showToast('Cassaforte sbloccata!');
+    }
+
+    function lockVault() {
+        currentMasterKey = null;
+        credentials = [];
+        visiblePasswords = {};
+        document.getElementById('cardsGrid').innerHTML = '';
+        initLockScreen();
+    }
+
+    function saveToStorage() {
+        if (!currentMasterKey) return;
+        const jsonStr = JSON.stringify(credentials);
+        const cipher = encryptText(jsonStr, currentMasterKey);
+        localStorage.setItem(VAULT_STORAGE_KEY, cipher);
+    }
+
+    // Calcola stato scadenza o promemoria automatico ogni 3 mesi (90 giorni)
+    function getReminderInfo(item) {
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+
+        if (item.expiry) {
+            const expDate = new Date(item.expiry);
+            expDate.setHours(0, 0, 0, 0);
+            const diffDays = Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+            const formattedDate = expDate.toLocaleDateString('it-IT');
+
+            if (diffDays < 0) {
+                return { text: `Scaduta il ${formattedDate}`, class: 'expired', icon: 'fa-circle-exclamation', canRemind: true };
+            } else if (diffDays <= 30) {
+                return { text: `Scade tra ${diffDays} gg (${formattedDate})`, class: 'warning', icon: 'fa-triangle-exclamation', canRemind: true };
+            }
+        }
+
+        const baseDateStr = item.snoozeUntil || item.lastPasswordChange || item.expiry;
+        if (!baseDateStr) {
+            return { text: 'Monitoraggio attivo (3 mesi)', class: '', icon: 'fa-shield-check', canRemind: false };
+        }
+
+        const refDate = new Date(baseDateStr);
+        refDate.setHours(0, 0, 0, 0);
+        const daysPassed = Math.floor((now - refDate) / (1000 * 60 * 60 * 24));
+
+        if (daysPassed >= 90) {
+            return {
+                text: `Sono passati ${daysPassed} giorni (oltre 3 mesi): valuta il cambio password`,
+                class: 'warning',
+                icon: 'fa-clock-rotate-left',
+                canRemind: true
+            };
+        }
+
+        const remaining = 90 - daysPassed;
+        return {
+            text: `Prossimo controllo tra ${remaining} gg`,
+            class: '',
+            icon: 'fa-calendar-check',
+            canRemind: false
+        };
+    }
+
+    function bypassReminder(id) {
+        const idx = credentials.findIndex(c => c.id === id);
+        if (idx === -1) return;
+        const snoozeDate = new Date();
+        snoozeDate.setDate(snoozeDate.getDate());
+        credentials[idx].snoozeUntil = snoozeDate.toISOString().split('T')[0];
+        saveToStorage();
+        renderCards();
+        showToast('Avviso bypassato per altri 90 giorni');
+    }
+
+    // Disegna le schede sullo schermo
+    function renderCards() {
+        const grid = document.getElementById('cardsGrid');
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        const category = document.getElementById('categoryFilter').value;
+
+        grid.innerHTML = '';
+
+        const filtered = credentials.filter(item => {
+            const matchText = item.service.toLowerCase().includes(search) || 
+                              item.email.toLowerCase().includes(search) ||
+                              (item.notes && item.notes.toLowerCase().includes(search));
+            const matchCat = category === 'TUTTI' || item.category === category;
+            return matchText && matchCat;
+        });
+
+        if (filtered.length === 0) {
+            grid.innerHTML = `
+                <div class="empty-state">
+                    <i class="fa-solid fa-folder-open" style="font-size: 3rem; margin-bottom: 15px; opacity: 0.5;"></i>
+                    <h3>Nessuna password trovata</h3>
+                    <p>Prova a cambiare la ricerca o clicca su "Nuova Password" in alto.</p>
+                </div>
+            `;
+            return;
+        }
+
+        filtered.forEach(item => {
+            const isVisible = visiblePasswords[item.id] || false;
+            const displayPass = isVisible ? item.password : '••••••••••••';
+            const eyeIcon = isVisible ? 'fa-eye-slash' : 'fa-eye';
+            const reminderInfo = getReminderInfo(item);
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="card-header">
+                    <div>
+                        <div class="service-title">${escapeHtml(item.service)}</div>
+                        <span class="badge">${escapeHtml(item.category)}</span>
+                    </div>
+                    <div class="card-actions">
+                        <button class="icon-btn" title="Modifica" onclick="editCredential(${item.id})">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button class="icon-btn delete" title="Elimina" onclick="deleteCredential(${item.id})">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+
+                ${item.email ? `
+                <div class="field-box">
+                    <div class="field-info">
+                        <div class="field-label">Email / Utente</div>
+                        <div class="field-value">${escapeHtml(item.email)}</div>
+                    </div>
+                    <div class="field-buttons">
+                        <button class="icon-btn" title="Copia Email" onclick="copyText('${escapeQuotes(item.email)}', 'Email copiata!')">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>` : ''}
+
+                <div class="field-box">
+                    <div class="field-info">
+                        <div class="field-label">Password / PIN</div>
+                        <div class="field-value">${escapeHtml(displayPass)}</div>
+                    </div>
+                    <div class="field-buttons">
+                        <button class="icon-btn" title="Mostra/Nascondi" onclick="togglePassword(${item.id})">
+                            <i class="fa-solid ${eyeIcon}"></i>
+                        </button>
+                        <button class="icon-btn" title="Copia Password" onclick="copyText('${escapeQuotes(item.password)}', 'Password copiata!')">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                ${reminderInfo ? `
+                <div class="expiry-tag ${reminderInfo.class}" style="flex-wrap: wrap; justify-content: space-between;">
+                    <span><i class="fa-solid ${reminderInfo.icon}"></i> ${reminderInfo.text}</span>
+                    ${reminderInfo.canRemind ? `
+                    <div style="display: flex; gap: 6px; margin-top: 6px; width: 100%;">
+                        <button type="button" class="btn-gen" style="padding: 5px 10px; font-size: 0.75rem;" onclick="editCredential(${item.id})">
+                            Cambia ora
+                        </button>
+                        <button type="button" class="btn-cancel" style="padding: 5px 10px; font-size: 0.75rem;" onclick="bypassReminder(${item.id})">
+                            Salta / Bypass
+                        </button>
+                    </div>` : ''}
+                </div>` : ''}
+
+                ${item.notes ? `<div class="notes-text"><i class="fa-solid fa-note-sticky"></i> ${escapeHtml(item.notes)}</div>` : ''}
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    // Mostra / Nascondi password
+    function togglePassword(id) {
+        visiblePasswords[id] = !visiblePasswords[id];
+        renderCards();
+    }
+
+    // Copia negli appunti
+    function copyText(text, message) {
+        navigator.clipboard.writeText(text).then(() => {
+            showToast(message);
+        });
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastMsg').innerText = msg;
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 2500);
+    }
+
+    // Gestione Finestra Modale
+    function openModal() {
+        document.getElementById('modalTitle').innerText = 'Nuova Credenziale';
+        document.getElementById('editId').value = '';
+        document.getElementById('serviceName').value = '';
+        document.getElementById('serviceCategory').value = 'Sviluppo';
+        document.getElementById('serviceEmail').value = '';
+        document.getElementById('servicePassword').value = '';
+        document.getElementById('serviceExpiry').value = '';
+        document.getElementById('serviceNotes').value = '';
+        document.getElementById('familiarWord').value = '';
+        document.getElementById('familiarNum').value = '';
+        document.getElementById('familiarPreview').innerText = 'Anteprima regola: scrivi una parola familiare sopra';
+        document.getElementById('modalOverlay').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('modalOverlay').classList.remove('active');
+    }
+
+    function editCredential(id) {
+        const item = credentials.find(c => c.id === id);
+        if (!item) return;
+
+        document.getElementById('modalTitle').innerText = 'Modifica Credenziale';
+        document.getElementById('editId').value = item.id;
+        document.getElementById('serviceName').value = item.service;
+        document.getElementById('serviceCategory').value = item.category;
+        document.getElementById('serviceEmail').value = item.email;
+        document.getElementById('servicePassword').value = item.password;
+        document.getElementById('serviceExpiry').value = item.expiry || '';
+        document.getElementById('serviceNotes').value = item.notes || '';
+        document.getElementById('familiarWord').value = '';
+        document.getElementById('familiarNum').value = '';
+        document.getElementById('familiarPreview').innerText = 'Anteprima regola: scrivi una parola familiare sopra';
+        document.getElementById('modalOverlay').classList.add('active');
+    }
+
+    function saveCredential() {
+        const id = document.getElementById('editId').value;
+        const service = document.getElementById('serviceName').value.trim();
+        const category = document.getElementById('serviceCategory').value;
+        const email = document.getElementById('serviceEmail').value.trim();
+        const password = document.getElementById('servicePassword').value.trim();
+        const expiry = document.getElementById('serviceExpiry').value;
+        const notes = document.getElementById('serviceNotes').value.trim();
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        if (!service || !password) {
+            alert('Per favore inserisci almeno il nome del Sito/Programma e la Password!');
+            return;
+        }
+
+        if (id) {
+            const index = credentials.findIndex(c => c.id == id);
+            if (index !== -1) {
+                const oldPass = credentials[index].password;
+                const passChanged = oldPass !== password;
+                credentials[index] = {
+                    ...credentials[index],
+                    id: Number(id),
+                    service,
+                    category,
+                    email,
+                    password,
+                    expiry,
+                    notes,
+                    lastPasswordChange: passChanged ? todayStr : (credentials[index].lastPasswordChange || todayStr),
+                    snoozeUntil: passChanged ? null : credentials[index].snoozeUntil
+                };
+            }
+            showToast('Modifica salvata!');
+        } else {
+            const newItem = {
+                id: Date.now(),
+                service,
+                category,
+                email,
+                password,
+                expiry,
+                notes,
+                lastPasswordChange: todayStr,
+                snoozeUntil: null
+            };
+            credentials.unshift(newItem);
+            showToast('Password aggiunta alla cassaforte!');
+        }
+
+        saveToStorage();
+        closeModal();
+        renderCards();
+    }
+
+    function deleteCredential(id) {
+        if (confirm('Sei sicuro di voler eliminare questa password?')) {
+            credentials = credentials.filter(c => c.id !== id);
+            saveToStorage();
+            renderCards();
+            showToast('Eliminata!');
+        }
+    }
+
+    // Algoritmo Password Familiare (Passo 2)
+    function transformLeet(word) {
+        if (!word) return '';
+        let clean = word.trim();
+        clean = clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+        const map = {
+            'a': '@',
+            'e': '3',
+            'i': '1',
+            'o': '0',
+            's': '$'
+        };
+        return clean.split('').map(ch => map[ch] || ch).join('');
+    }
+
+    function getSiteTag(serviceName) {
+        const cleanSite = (serviceName || '').replace(/[^a-zA-Z0-9]/g, '');
+        if (!cleanSite) return 'App';
+        return cleanSite.slice(0, 2).toUpperCase();
+    }
+
+    function buildFamiliarPassword(forceRandomSuffix) {
+        const wordInput = document.getElementById('familiarWord').value.trim();
+        const customNum = document.getElementById('familiarNum').value.trim();
+        const serviceName = document.getElementById('serviceName').value.trim();
+
+        const baseWord = transformLeet(wordInput || 'Cassaforte');
+        const siteTag = getSiteTag(serviceName);
+
+        let suffix = customNum;
+        if (!suffix || forceRandomSuffix) {
+            const randNum = Math.floor(100 + Math.random() * 900);
+            const symbols = ['!', '#', '@', '*', '?'];
+            const sym = symbols[Math.floor(Math.random() * symbols.length)];
+            suffix = (customNum ? customNum : '') + sym + randNum;
+        }
+
+        return `${siteTag}_${baseWord}${suffix}`;
+    }
+
+    function previewFamiliar() {
+        const wordVal = document.getElementById('familiarWord').value.trim();
+        const previewEl = document.getElementById('familiarPreview');
+        if (!wordVal) {
+            previewEl.innerText = 'Anteprima regola: scrivi una parola familiare sopra';
+            return;
+        }
+        const example = buildFamiliarPassword(false);
+        previewEl.innerText = `Esempio generato: ${example}`;
+    }
+
+    function generateFamiliarPass(isRegenerate) {
+        const pass = buildFamiliarPassword(isRegenerate);
+        document.getElementById('servicePassword').value = pass;
+        document.getElementById('familiarPreview').innerText = `Generata: ${pass}`;
+        showToast(isRegenerate ? 'Password rigenerata!' : 'Password creata con la tua regola!');
+    }
+
+    function generatePin() {
+        let pin = "";
+        for (let i = 0; i < 6; i++) {
+            pin += Math.floor(Math.random() * 10);
+        }
+        document.getElementById('servicePassword').value = pin;
+        showToast('PIN a 6 cifre generato!');
+    }
+
+    // Sicurezza contro caratteri speciali nell'HTML
+    function escapeHtml(text) {
+        if (!text) return '';
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function escapeQuotes(text) {
+        if (!text) return '';
+        return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // Avvio iniziale con blocco attivo
+    initLockScreen();
+</script>
+
+</body>
+</html>
