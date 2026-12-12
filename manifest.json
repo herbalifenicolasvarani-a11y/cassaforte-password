@@ -9,8 +9,14 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/2889/2889676.png",
-      "sizes": "512x512",
+      "src": "./icona_300.png",
+      "sizes": "300x300",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icona_500.png",
+      "sizes": "500x500",
       "type": "image/png",
       "purpose": "any maskable"
     }

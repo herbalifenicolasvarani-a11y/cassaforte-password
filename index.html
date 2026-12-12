@@ -4,11 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>La Mia Cassaforte Digitale</title>
+    <!-- PWA Manifest per installazione su telefono -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2889/2889676.png">
     <!-- Icone moderne gratuite -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <!-- Crittografia AES-256 gratuita -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
-    <meta name="theme-color" content="#0f172a">
+    <!-- Firebase SDK (compatibile con singolo file HTML) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <style>
         :root {
             --bg-color: #0f172a;
@@ -43,7 +50,6 @@
             margin: 0 auto;
         }
 
-        /* Intestazione */
         header {
             display: flex;
             justify-content: space-between;
@@ -93,9 +99,9 @@
             background-color: var(--primary);
             color: white;
             border: none;
-            padding: 12px 20px;
+            padding: 12px 18px;
             border-radius: 12px;
-            font-size: 1rem;
+            font-size: 0.95rem;
             font-weight: 600;
             cursor: pointer;
             display: flex;
@@ -110,7 +116,6 @@
             transform: translateY(-2px);
         }
 
-        /* Barra Ricerca e Menu a Tendina */
         .search-bar-container {
             display: grid;
             grid-template-columns: 1fr 220px;
@@ -158,7 +163,6 @@
             border-color: var(--primary);
         }
 
-        /* Griglia Schede Password */
         .cards-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -302,7 +306,6 @@
             font-style: italic;
         }
 
-        /* Finestra Modale (Aggiungi / Modifica) */
         .modal-overlay {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -365,7 +368,6 @@
             border-color: var(--primary);
         }
 
-        /* Box Generatore Password */
         .generator-box {
             background: rgba(59, 130, 246, 0.08);
             border: 1px dashed var(--primary);
@@ -439,7 +441,6 @@
             font-weight: 700;
         }
 
-        /* Avviso Copiato */
         .toast {
             position: fixed;
             bottom: 25px;
@@ -474,30 +475,41 @@
 </head>
 <body>
 
-<!-- Schermata di Sblocco con Master Password e Telefono -->
-<div id="lockScreen" style="position: fixed; inset: 0; background: #0f172a; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 20px;">
-    <div style="background: #1e293b; border: 1px solid #334155; border-radius: 20px; max-width: 400px; width: 100%; padding: 28px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
-        <div style="width: 60px; height: 60px; margin: 0 auto 16px; border-radius: 16px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 26px;">
-            <i class="fa-solid fa-lock"></i>
+<!-- Schermata di Accesso Cloud + Master Password + Biometria -->
+<div id="lockScreen" style="position: fixed; inset: 0; background: #0f172a; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;">
+    <div style="background: #1e293b; border: 1px solid #334155; border-radius: 20px; max-width: 420px; width: 100%; padding: 28px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+        <div style="width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 16px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 26px;">
+            <i class="fa-solid fa-shield-halved"></i>
         </div>
-        <h2 id="lockTitle" style="margin-bottom: 8px;">Sblocca Cassaforte</h2>
-        <p id="lockSubtitle" style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px;">Inserisci la tua Master Password per decifrare i dati.</p>
-        <input type="password" id="masterPassInput" class="form-control" placeholder="La tua Master Password..." style="margin-bottom: 14px; text-align: center;" onkeydown="if(event.key==='Enter') unlockVault()">
-        <button type="button" class="btn-add" style="width: 100%; justify-content: center;" onclick="unlockVault()">
-            <i class="fa-solid fa-key"></i> <span id="lockBtnText">Entra</span>
+        <h2 id="lockTitle" style="margin-bottom: 6px;">Accedi alla Cassaforte</h2>
+        <p id="lockSubtitle" style="color: #94a3b8; font-size: 0.88rem; margin-bottom: 18px;">I tuoi dati sono cifrati sul dispositivo e salvati nel cloud sicuro.</p>
+
+        <!-- Campi Login Cloud (Firebase) -->
+        <div id="cloudLoginFields" style="text-align: left; margin-bottom: 12px;">
+            <input type="email" id="authEmail" class="form-control" placeholder="La tua Email (es. nome@gmail.com)" style="margin-bottom: 10px;">
+            <input type="password" id="authCloudPass" class="form-control" placeholder="Password Account Cloud (min. 6 caratteri)" style="margin-bottom: 10px;">
+        </div>
+
+        <!-- Chiave di decifratura (Master Password) -->
+        <input type="password" id="masterPassInput" class="form-control" placeholder="Master Password (chiave segreta dati)" style="margin-bottom: 14px; text-align: center; border-color: #3b82f6;" onkeydown="if(event.key==='Enter') handleAccess(false)">
+
+        <button type="button" class="btn-add" style="width: 100%; justify-content: center;" onclick="handleAccess(false)">
+            <i class="fa-solid fa-right-to-bracket"></i> <span id="lockBtnText">Entra e Decifra</span>
         </button>
+
+        <button type="button" id="registerAccountBtn" class="btn-cancel" style="width: 100%; margin-top: 8px;" onclick="handleAccess(true)">
+            <i class="fa-solid fa-user-plus"></i> Nuovo Utente? Crea Account
+        </button>
+
         <button type="button" id="biometricUnlockBtn" class="btn-add" style="width: 100%; justify-content: center; margin-top: 10px; background: #10b981; box-shadow: none; display: none;" onclick="unlockWithBiometric()">
             <i class="fa-solid fa-fingerprint"></i> Sblocca con Impronta / Volto / Telefono
         </button>
-        <button type="button" id="setupBiometricBtn" class="btn-cancel" style="width: 100%; margin-top: 10px; display: none;" onclick="registerBiometric()">
-            <i class="fa-solid fa-mobile-screen-button"></i> Attiva Impronta / Sequenza Telefono
-        </button>
+
         <p id="lockError" style="color: #ef4444; font-size: 0.85rem; margin-top: 12px; display: none;"></p>
     </div>
 </div>
 
 <div class="container">
-    <!-- Intestazione -->
     <header>
         <div class="logo-area">
             <div class="logo-icon">
@@ -505,20 +517,25 @@
             </div>
             <div class="logo-text">
                 <h1>Cassaforte Personale</h1>
-                <p>Archivio cifrato • Promemoria 3 mesi & Biometria</p>
+                <p id="syncStatusText">Sincronizzazione Cloud & Crittografia AES-256</p>
             </div>
         </div>
         <div class="header-buttons">
+            <button type="button" id="installAppBtn" class="btn-add" style="background: #8b5cf6; box-shadow: none; display: none;" onclick="installPWA()">
+                <i class="fa-solid fa-download"></i> Installa App
+            </button>
+            <button type="button" id="headerBioBtn" class="btn-add" style="background: #10b981; box-shadow: none; display: none;" onclick="registerBiometric()" title="Attiva sblocco con telefono">
+                <i class="fa-solid fa-fingerprint"></i> Biometria
+            </button>
             <button type="button" class="btn-add" style="background: #334155; box-shadow: none;" onclick="lockVault()" title="Blocca subito">
                 <i class="fa-solid fa-lock"></i> Blocca
             </button>
             <button type="button" class="btn-add" onclick="openModal()">
-                <i class="fa-solid fa-plus"></i> Nuova Password
+                <i class="fa-solid fa-plus"></i> Nuova
             </button>
         </div>
     </header>
 
-    <!-- Ricerca Veloce e Menu a Tendina -->
     <div class="search-bar-container">
         <div class="input-group">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -534,7 +551,6 @@
         </select>
     </div>
 
-    <!-- Elenco Schede -->
     <div id="cardsGrid" class="cards-grid"></div>
 </div>
 
@@ -573,7 +589,6 @@
             <label>Password o PIN *</label>
             <input type="text" id="servicePassword" class="form-control" placeholder="Scrivi o genera qui sotto...">
             
-            <!-- Generatore con Regola Familiare (Passo 2) -->
             <div class="generator-box">
                 <div style="font-size: 0.85rem; color: #93c5fd; font-weight: 700; margin-bottom: 8px;">
                     <i class="fa-solid fa-wand-magic-sparkles"></i> Algoritmo Password Familiare
@@ -619,15 +634,58 @@
     </div>
 </div>
 
-<!-- Notifica Copiato -->
 <div id="toast" class="toast">
     <i class="fa-solid fa-circle-check"></i> <span id="toastMsg">Copiato negli appunti!</span>
 </div>
 
 <script>
-    const todayDefault = new Date().toISOString().split('T')[0];
+    // =========================================================
+    // CONFIGURAZIONE FIREBASE: INCOLLA QUI I TUOI DATI DI FIREBASE
+    // =========================================================
+    const firebaseConfig = {
+  apiKey: "AIzaSyDPOM6o_adaSbawix9hZa9fi3t1l8_o4aQ",
+  authDomain: "cassaforte-nik.firebaseapp.com",
+  databaseURL: "https://cassaforte-nik-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "cassaforte-nik",
+  storageBucket: "cassaforte-nik.firebasestorage.app",
+  messagingSenderId: "165342887952",
+  appId: "1:165342887952:web:1ae1c4173019b5ebb08a95"
+};
 
-    // Dati iniziali di esempio per farti provare subito la grafica
+    const isFirebaseConfigured = !firebaseConfig.apiKey.includes("AIzaSyDPOM6o_adaSbawix9hZa9fi3t1l8_o4aQ");
+    let fbAuth = null;
+    let fbDb = null;
+
+    if (isFirebaseConfigured && typeof firebase !== 'undefined') {
+        firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.database();
+    }
+
+    // Registrazione Service Worker per installazione su telefono
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('installAppBtn').style.display = 'flex';
+    });
+
+    async function installPWA() {
+        if (!deferredPrompt) {
+            alert('Per installare l\'app sul telefono: apri il menu del browser (tre puntini su Android o Condividi su iPhone) e scegli "Aggiungi a schermata Home" o "Installa app".');
+            return;
+        }
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById('installAppBtn').style.display = 'none';
+    }
+
+    const todayDefault = new Date().toISOString().split('T')[0];
     const defaultData = [
         {
             id: 1,
@@ -664,13 +722,13 @@
         }
     ];
 
-    // Sicurezza e Crittografia AES-256
     const VAULT_STORAGE_KEY = 'nik_vault_encrypted_v2';
     const VAULT_CHECK_KEY = 'nik_vault_check_v2';
     const BIO_CRED_KEY = 'nik_vault_bio_cred_id';
     const BIO_SECRET_KEY = 'nik_vault_bio_secret';
 
     let currentMasterKey = null;
+    let currentUserUid = null;
     let credentials = [];
     let visiblePasswords = {};
 
@@ -690,24 +748,21 @@
     function updateBiometricButtons() {
         const hasCred = localStorage.getItem(BIO_CRED_KEY);
         const bioBtn = document.getElementById('biometricUnlockBtn');
-        const setupBtn = document.getElementById('setupBiometricBtn');
+        const headerBioBtn = document.getElementById('headerBioBtn');
         const supportsWebAuthn = !!(window.PublicKeyCredential && navigator.credentials);
 
         if (!supportsWebAuthn) {
             bioBtn.style.display = 'none';
-            setupBtn.style.display = 'none';
+            headerBioBtn.style.display = 'none';
             return;
         }
 
         bioBtn.style.display = hasCred ? 'flex' : 'none';
-        setupBtn.style.display = currentMasterKey && !hasCred ? 'block' : 'none';
+        headerBioBtn.style.display = (currentMasterKey && !hasCred) ? 'flex' : 'none';
     }
 
     async function registerBiometric() {
-        if (!currentMasterKey) {
-            alert('Prima sblocca la cassaforte con la Master Password.');
-            return;
-        }
+        if (!currentMasterKey) return;
         try {
             const challenge = new Uint8Array(32);
             window.crypto.getRandomValues(challenge);
@@ -720,7 +775,7 @@
                     rp: { name: 'Cassaforte Personale' },
                     user: {
                         id: userId,
-                        name: 'utente@cassaforte.local',
+                        name: 'utente@cassaforte.app',
                         displayName: 'Utente Cassaforte'
                     },
                     pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
@@ -737,10 +792,10 @@
                 localStorage.setItem(BIO_CRED_KEY, rawIdBase64);
                 localStorage.setItem(BIO_SECRET_KEY, encryptText(currentMasterKey, rawIdBase64));
                 updateBiometricButtons();
-                showToast('Sblocco con telefono attivato!');
+                showToast('Impronta / Sblocco telefono attivato!');
             }
         } catch (err) {
-            alert('Sblocco del dispositivo non completato o non supportato su questo indirizzo (serve HTTPS o localhost).');
+            alert('Attivazione biometria non riuscita (assicurati di aprire l\'app su HTTPS, es. Netlify).');
         }
     }
 
@@ -767,80 +822,136 @@
                 const recoveredKey = decryptText(encSecret, rawIdBase64);
                 if (recoveredKey) {
                     document.getElementById('masterPassInput').value = recoveredKey;
-                    unlockVault();
+                    if (isFirebaseConfigured && fbAuth && fbAuth.currentUser) {
+                        currentUserUid = fbAuth.currentUser.uid;
+                        currentMasterKey = recoveredKey;
+                        await loadFromCloudOrLocal();
+                    } else {
+                        unlockLocalOnly(recoveredKey);
+                    }
                 }
             }
         } catch (err) {
-            const errorEl = document.getElementById('lockError');
-            errorEl.innerText = 'Verifica biometrica o sequenza annullata.';
-            errorEl.style.display = 'block';
+            showLockError('Verifica biometrica o sequenza annullata.');
         }
     }
 
+    function showLockError(msg) {
+        const errorEl = document.getElementById('lockError');
+        errorEl.innerText = msg;
+        errorEl.style.display = 'block';
+    }
+
     function initLockScreen() {
-        const hasVault = localStorage.getItem(VAULT_CHECK_KEY);
         const lockScreen = document.getElementById('lockScreen');
         lockScreen.style.display = 'flex';
         document.getElementById('lockError').style.display = 'none';
         document.getElementById('masterPassInput').value = '';
-        updateBiometricButtons();
 
-        if (!hasVault) {
-            document.getElementById('lockTitle').innerText = 'Crea la tua Master Password';
-            document.getElementById('lockSubtitle').innerText = 'Scegli una chiave segreta forte: servirà per cifrare e sbloccare i tuoi dati.';
-            document.getElementById('lockBtnText').innerText = 'Crea e Cifra Cassaforte';
+        if (!isFirebaseConfigured) {
+            document.getElementById('cloudLoginFields').style.display = 'none';
+            document.getElementById('registerAccountBtn').style.display = 'none';
+            document.getElementById('lockSubtitle').innerText = 'Modalità Locale (inserisci Firebase per sincronizzare su tutti i dispositivi).';
+            document.getElementById('syncStatusText').innerText = 'Modalità Locale Cifrata (AES-256)';
         } else {
-            document.getElementById('lockTitle').innerText = 'Sblocca Cassaforte';
-            document.getElementById('lockSubtitle').innerText = 'Inserisci la tua Master Password per accedere.';
-            document.getElementById('lockBtnText').innerText = 'Sblocca';
+            document.getElementById('cloudLoginFields').style.display = 'block';
+            document.getElementById('registerAccountBtn').style.display = 'block';
+            document.getElementById('syncStatusText').innerText = 'Cloud Firebase + Crittografia AES-256';
         }
+
+        updateBiometricButtons();
     }
 
-    function unlockVault() {
-        const inputKey = document.getElementById('masterPassInput').value;
-        const errorEl = document.getElementById('lockError');
+    async function handleAccess(isNewUser) {
+        document.getElementById('lockError').style.display = 'none';
+        const masterKey = document.getElementById('masterPassInput').value;
 
-        if (!inputKey || inputKey.length < 4) {
-            errorEl.innerText = 'Inserisci una Master Password di almeno 4 caratteri.';
-            errorEl.style.display = 'block';
+        if (!masterKey || masterKey.length < 4) {
+            showLockError('Inserisci una Master Password di almeno 4 caratteri.');
             return;
         }
 
-        const existingCheck = localStorage.getItem(VAULT_CHECK_KEY);
+        if (!isFirebaseConfigured) {
+            unlockLocalOnly(masterKey);
+            return;
+        }
 
+        const email = document.getElementById('authEmail').value.trim();
+        const cloudPass = document.getElementById('authCloudPass').value;
+
+        if (!email || !cloudPass) {
+            showLockError('Inserisci Email e Password dell\'account Cloud.');
+            return;
+        }
+
+        try {
+            let userCred;
+            if (isNewUser) {
+                userCred = await fbAuth.createUserWithEmailAndPassword(email, cloudPass);
+            } else {
+                userCred = await fbAuth.signInWithEmailAndPassword(email, cloudPass);
+            }
+            currentUserUid = userCred.user.uid;
+            currentMasterKey = masterKey;
+            await loadFromCloudOrLocal(isNewUser);
+        } catch (err) {
+            showLockError('Errore accesso Cloud: ' + err.message);
+        }
+    }
+
+    async function loadFromCloudOrLocal(isNewUser) {
+        const snap = await fbDb.ref(`users/${currentUserUid}/vault`).once('value');
+        const cloudCipher = snap.val();
+
+        if (!cloudCipher) {
+            credentials = isNewUser ? defaultData : [];
+            await saveToStorage();
+        } else {
+            const decryptedJson = decryptText(cloudCipher, currentMasterKey);
+            if (!decryptedJson) {
+                currentMasterKey = null;
+                showLockError('Master Password errata per decifrare questo archivio!');
+                return;
+            }
+            credentials = JSON.parse(decryptedJson) || [];
+        }
+
+        document.getElementById('lockScreen').style.display = 'none';
+        updateBiometricButtons();
+        renderCards();
+        showToast('Cassaforte Cloud sbloccata!');
+    }
+
+    function unlockLocalOnly(inputKey) {
+        const existingCheck = localStorage.getItem(VAULT_CHECK_KEY);
         if (!existingCheck) {
-            const checkCipher = encryptText('CASSAFORTE_OK', inputKey);
-            localStorage.setItem(VAULT_CHECK_KEY, checkCipher);
+            localStorage.setItem(VAULT_CHECK_KEY, encryptText('CASSAFORTE_OK', inputKey));
             currentMasterKey = inputKey;
             credentials = defaultData;
             saveToStorage();
             document.getElementById('lockScreen').style.display = 'none';
+            updateBiometricButtons();
             renderCards();
             showToast('Cassaforte creata e cifrata!');
             return;
         }
 
-        const decryptedCheck = decryptText(existingCheck, inputKey);
-        if (decryptedCheck !== 'CASSAFORTE_OK') {
-            errorEl.innerText = 'Master Password errata! Riprova.';
-            errorEl.style.display = 'block';
+        if (decryptText(existingCheck, inputKey) !== 'CASSAFORTE_OK') {
+            showLockError('Master Password errata! Riprova.');
             return;
         }
 
         currentMasterKey = inputKey;
         const encryptedData = localStorage.getItem(VAULT_STORAGE_KEY);
         if (encryptedData) {
-            const decryptedJson = decryptText(encryptedData, currentMasterKey);
             try {
-                credentials = JSON.parse(decryptedJson) || [];
+                credentials = JSON.parse(decryptText(encryptedData, currentMasterKey)) || [];
             } catch (e) {
                 credentials = [];
             }
-        } else {
-            credentials = [];
         }
-
         document.getElementById('lockScreen').style.display = 'none';
+        updateBiometricButtons();
         renderCards();
         showToast('Cassaforte sbloccata!');
     }
@@ -853,14 +964,17 @@
         initLockScreen();
     }
 
-    function saveToStorage() {
+    async function saveToStorage() {
         if (!currentMasterKey) return;
         const jsonStr = JSON.stringify(credentials);
         const cipher = encryptText(jsonStr, currentMasterKey);
         localStorage.setItem(VAULT_STORAGE_KEY, cipher);
+
+        if (isFirebaseConfigured && fbDb && currentUserUid) {
+            await fbDb.ref(`users/${currentUserUid}/vault`).set(cipher);
+        }
     }
 
-    // Calcola stato scadenza o promemoria automatico ogni 3 mesi (90 giorni)
     function getReminderInfo(item) {
         const now = new Date();
         now.setHours(0, 0, 0, 0);
@@ -880,7 +994,7 @@
 
         const baseDateStr = item.snoozeUntil || item.lastPasswordChange || item.expiry;
         if (!baseDateStr) {
-            return { text: 'Monitoraggio attivo (3 mesi)', class: '', icon: 'fa-shield-check', canRemind: false };
+            return { text: 'Monitoraggio attivo (90 giorni)', class: '', icon: 'fa-shield-check', canRemind: false };
         }
 
         const refDate = new Date(baseDateStr);
@@ -909,14 +1023,12 @@
         const idx = credentials.findIndex(c => c.id === id);
         if (idx === -1) return;
         const snoozeDate = new Date();
-        snoozeDate.setDate(snoozeDate.getDate());
         credentials[idx].snoozeUntil = snoozeDate.toISOString().split('T')[0];
         saveToStorage();
         renderCards();
-        showToast('Avviso bypassato per altri 90 giorni');
+        showToast('Avviso bypassato per altri 90 giorni!');
     }
 
-    // Disegna le schede sullo schermo
     function renderCards() {
         const grid = document.getElementById('cardsGrid');
         const search = document.getElementById('searchInput').value.toLowerCase();
@@ -937,7 +1049,7 @@
                 <div class="empty-state">
                     <i class="fa-solid fa-folder-open" style="font-size: 3rem; margin-bottom: 15px; opacity: 0.5;"></i>
                     <h3>Nessuna password trovata</h3>
-                    <p>Prova a cambiare la ricerca o clicca su "Nuova Password" in alto.</p>
+                    <p>Prova a cambiare la ricerca o clicca su "Nuova" in alto.</p>
                 </div>
             `;
             return;
@@ -1004,7 +1116,7 @@
                             Cambia ora
                         </button>
                         <button type="button" class="btn-cancel" style="padding: 5px 10px; font-size: 0.75rem;" onclick="bypassReminder(${item.id})">
-                            Salta / Bypass
+                            Salta / Bypass (90 gg)
                         </button>
                     </div>` : ''}
                 </div>` : ''}
@@ -1015,13 +1127,11 @@
         });
     }
 
-    // Mostra / Nascondi password
     function togglePassword(id) {
         visiblePasswords[id] = !visiblePasswords[id];
         renderCards();
     }
 
-    // Copia negli appunti
     function copyText(text, message) {
         navigator.clipboard.writeText(text).then(() => {
             showToast(message);
@@ -1037,7 +1147,6 @@
         }, 2500);
     }
 
-    // Gestione Finestra Modale
     function openModal() {
         document.getElementById('modalTitle').innerText = 'Nuova Credenziale';
         document.getElementById('editId').value = '';
@@ -1139,18 +1248,11 @@
         }
     }
 
-    // Algoritmo Password Familiare (Passo 2)
     function transformLeet(word) {
         if (!word) return '';
         let clean = word.trim();
         clean = clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
-        const map = {
-            'a': '@',
-            'e': '3',
-            'i': '1',
-            'o': '0',
-            's': '$'
-        };
+        const map = { 'a': '@', 'e': '3', 'i': '1', 'o': '0', 's': '$' };
         return clean.split('').map(ch => map[ch] || ch).join('');
     }
 
@@ -1206,7 +1308,6 @@
         showToast('PIN a 6 cifre generato!');
     }
 
-    // Sicurezza contro caratteri speciali nell'HTML
     function escapeHtml(text) {
         if (!text) return '';
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1217,7 +1318,6 @@
         return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
 
-    // Avvio iniziale con blocco attivo
     initLockScreen();
 </script>
 
