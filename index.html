@@ -986,6 +986,7 @@
             credentials = JSON.parse(decryptedJson) || [];
         }
 
+        cleanupOldAccessLogs(180);
         document.getElementById('lockScreen').style.display = 'none';
         updateBiometricButtons();
         renderCards();
@@ -1442,14 +1443,39 @@
         return String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
 
+    function cleanupOldAccessLogs(maxDays = 180) {
+        if (!isFirebaseConfigured || !fbDb || !currentUserUid) return;
+        const cutoffMs = Date.now() - (maxDays * 24 * 60 * 60 * 1000);
+        const logsRef = fbDb.ref(`users/${currentUserUid}/accessLogs`);
+
+        logsRef.once('value').then((snap) => {
+            const data = snap.val();
+            if (!data) return;
+            Object.entries(data).forEach(([key, entry]) => {
+                if (!entry) return;
+                let entryMs = Number(entry.loggedAt || 0);
+                if (!entryMs && entry.timestamp) {
+                    const parsed = Date.parse(entry.timestamp);
+                    if (!Number.isNaN(parsed)) entryMs = parsed;
+                }
+                if (entryMs && entryMs < cutoffMs) {
+                    logsRef.child(key).remove().catch(() => {});
+                }
+            });
+        }).catch(() => {});
+    }
+
     function sendAccessNotification(userEmail) {
-        const nowText = new Date().toLocaleString('it-IT');
+        const now = new Date();
+        const nowText = now.toLocaleString('it-IT');
         if (isFirebaseConfigured && fbDb && currentUserUid) {
             fbDb.ref(`users/${currentUserUid}/accessLogs`).push({
                 email: userEmail,
                 timestamp: nowText,
+                loggedAt: now.getTime(),
                 device: navigator.userAgent
             }).catch(() => {});
+            cleanupOldAccessLogs(180);
         }
     }
 
