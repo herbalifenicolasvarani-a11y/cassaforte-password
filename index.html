@@ -1469,7 +1469,7 @@
         const now = new Date();
         const nowText = now.toLocaleString('it-IT');
         if (isFirebaseConfigured && fbDb && currentUserUid) {
-            fbDb.ref(`users/${currentUserUid}/accessLogs`).push({
+            fbDb.ref(`users/${currentUserUid}/accessLogs/lastAccess`).set({
                 email: userEmail,
                 timestamp: nowText,
                 loggedAt: now.getTime(),
