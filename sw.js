@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cassaforte-pwa-v6';
+const CACHE_NAME = 'cassaforte-pwa-v10';
 const ASSETS = [
   './',
   './index.html',

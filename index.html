@@ -485,10 +485,10 @@
         <p id="lockSubtitle" style="color: #94a3b8; font-size: 0.88rem; margin-bottom: 18px;">I tuoi dati sono cifrati sul dispositivo e salvati nel cloud sicuro.</p>
 
         <!-- Accesso unico: Email + Password / Master Password collegata -->
-     <div style="text-align: left; margin-bottom: 12px;">
-         <input type="email" id="authEmail" class="form-control" placeholder="La tua Email (es. nome@gmail.com)" style="margin-bottom: 10px;">
-         <input type="password" id="masterPassInput" class="form-control" placeholder="La tua Password / Master Password (min. 6 caratteri)" style="margin-bottom: 14px; border-color: #3b82f6;" onkeydown="if(event.key==='Enter') handleAccess(false)">
-     </div>
+        <div style="text-align: left; margin-bottom: 12px;">
+            <input type="email" id="authEmail" class="form-control" placeholder="La tua Email (es. nome@gmail.com)" style="margin-bottom: 10px;">
+            <input type="password" id="masterPassInput" class="form-control" placeholder="La tua Password / Master Password (min. 6 caratteri)" style="margin-bottom: 14px; border-color: #3b82f6;" onkeydown="if(event.key==='Enter') handleAccess(false)">
+        </div>
 
         <button type="button" class="btn-add" style="width: 100%; justify-content: center;" onclick="handleAccess(false)">
             <i class="fa-solid fa-right-to-bracket"></i> <span id="lockBtnText">Entra e Decifra</span>
@@ -638,9 +638,9 @@
             <button type="button" class="icon-btn" onclick="closeStepUpModal()"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <p id="stepUpDesc" style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 14px;">
-            Inserisci la tua Password / Master Password oppure usa la biometria.
+            Inserisci la tua Password / Master Password oppure il PIN/password della scheda.
         </p>
-        <input type="password" id="stepUpSecretInput" class="form-control" placeholder="Inserisci Password / Master Password" style="margin-bottom: 12px; text-align: center;" onkeydown="if(event.key==='Enter') confirmStepUpPin()">
+        <input type="password" id="stepUpSecretInput" class="form-control" placeholder="Inserisci Password o PIN" style="margin-bottom: 12px; text-align: center;" onkeydown="if(event.key==='Enter') confirmStepUpPin()">
         <button type="button" class="btn-save" style="width: 100%; margin-bottom: 8px;" onclick="confirmStepUpPin()">
             <i class="fa-solid fa-key"></i> Conferma
         </button>
@@ -656,30 +656,28 @@
 </div>
 
 <script>
-    // =========================================================
-    // CONFIGURAZIONE FIREBASE: INCOLLA QUI I TUOI DATI DI FIREBASE
-    // =========================================================
     const firebaseConfig = {
-  apiKey: "AIzaSyDPOM6o_adaSbawix9hZa9fi3t1l8_o4aQ",
-  authDomain: "cassaforte-nik.firebaseapp.com",
-  databaseURL: "https://cassaforte-nik-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "cassaforte-nik",
-  storageBucket: "cassaforte-nik.firebasestorage.app",
-  messagingSenderId: "165342887952",
-  appId: "1:165342887952:web:1ae1c4173019b5ebb08a95"
-};
+        apiKey: "AIzaSyDPOM6o_adaSbawix9hZa9fi3t1l8_o4aQ",
+        authDomain: "cassaforte-nik.firebaseapp.com",
+        databaseURL: "https://cassaforte-nik-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "cassaforte-nik",
+        storageBucket: "cassaforte-nik.firebasestorage.app",
+        messagingSenderId: "165342887952",
+        appId: "1:165342887952:web:1ae1c4173019b5ebb08a95"
+    };
 
-    const isFirebaseConfigured = !firebaseConfig.apiKey.includes("AIzaSyDPOM6o_adaSbawix9hZa9fi3t1l8_o4aQ");
+    const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.databaseURL);
     let fbAuth = null;
     let fbDb = null;
 
     if (isFirebaseConfigured && typeof firebase !== 'undefined') {
-        firebase.initializeApp(firebaseConfig);
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
         fbAuth = firebase.auth();
         fbDb = firebase.database();
     }
 
-    // Registrazione Service Worker per installazione su telefono
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -746,6 +744,8 @@
 
     let currentMasterKey = null;
     let currentUserUid = null;
+    let currentSessionEmail = '';
+    let lastSessionPlainPass = '';
     let credentials = [];
     let visiblePasswords = {};
 
@@ -760,6 +760,10 @@
         } catch (e) {
             return '';
         }
+    }
+
+    function getDerivedVaultKey(email, masterKey) {
+        return CryptoJS.SHA256((email || '').trim().toLowerCase() + '::' + masterKey).toString();
     }
 
     function updateBiometricButtons() {
@@ -792,7 +796,7 @@
                     rp: { name: 'Cassaforte Personale' },
                     user: {
                         id: userId,
-                        name: 'utente@cassaforte.app',
+                        name: currentSessionEmail || 'utente@cassaforte.app',
                         displayName: 'Utente Cassaforte'
                     },
                     pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
@@ -838,13 +842,19 @@
             if (assertion) {
                 const recoveredKey = decryptText(encSecret, rawIdBase64);
                 if (recoveredKey) {
-                    document.getElementById('masterPassInput').value = recoveredKey;
                     if (isFirebaseConfigured && fbAuth && fbAuth.currentUser) {
                         currentUserUid = fbAuth.currentUser.uid;
+                        currentSessionEmail = (fbAuth.currentUser.email || '').trim().toLowerCase();
                         currentMasterKey = recoveredKey;
-                        await loadFromCloudOrLocal();
+                        await loadFromCloudOrLocal(false);
                     } else {
-                        unlockLocalOnly(recoveredKey);
+                        currentMasterKey = recoveredKey;
+                        const encryptedData = localStorage.getItem(VAULT_STORAGE_KEY);
+                        credentials = encryptedData ? (JSON.parse(decryptText(encryptedData, currentMasterKey)) || []) : defaultData;
+                        document.getElementById('lockScreen').style.display = 'none';
+                        updateBiometricButtons();
+                        renderCards();
+                        showToast('Cassaforte sbloccata!');
                     }
                 }
             }
@@ -859,29 +869,18 @@
         errorEl.style.display = 'block';
     }
 
-    function triggerImmediateLock() {
-     if (currentMasterKey) {
-         lockVault();
-     } else {
-         initLockScreen();
-     }
- }
-
- document.addEventListener('visibilitychange', () => {
-     if (document.hidden) {
-         triggerImmediateLock();
-     }
- });
-
- window.addEventListener('pageshow', () => {
-     triggerImmediateLock();
- });
-
- // Rimosso blur accidentale per evitare blocchi mentre si premono i pulsanti
-
- initLockScreen();
-    function getDerivedVaultKey(email, masterKey) {
-        return CryptoJS.SHA256(email.trim().toLowerCase() + '::' + masterKey).toString();
+    function initLockScreen() {
+        const lockScreen = document.getElementById('lockScreen');
+        lockScreen.style.display = 'flex';
+        document.getElementById('lockError').style.display = 'none';
+        document.getElementById('masterPassInput').value = '';
+        if (currentSessionEmail && !document.getElementById('authEmail').value) {
+            document.getElementById('authEmail').value = currentSessionEmail;
+        }
+        document.getElementById('syncStatusText').innerText = isFirebaseConfigured
+            ? 'Cloud Firebase + Crittografia AES-256'
+            : 'Modalità Locale Cifrata (AES-256)';
+        updateBiometricButtons();
     }
 
     async function handleAccess(isNewUser) {
@@ -898,6 +897,8 @@
             return;
         }
 
+        currentSessionEmail = email.toLowerCase();
+        lastSessionPlainPass = masterKey.trim();
         const vaultSecret = getDerivedVaultKey(email, masterKey);
 
         if (!isFirebaseConfigured) {
@@ -917,7 +918,7 @@
             await loadFromCloudOrLocal(isNewUser);
             sendAccessNotification(email);
         } catch (err) {
-            showLockError('Accesso non riuscito: controlla Email e Password.');
+            showLockError('Accesso non riuscito: controlla Email e Password (oppure clicca Nuovo Utente se è il primo accesso).');
         }
     }
 
@@ -979,7 +980,7 @@
             const decryptedJson = decryptText(cloudCipher, currentMasterKey);
             if (!decryptedJson) {
                 currentMasterKey = null;
-                showLockError('Master Password errata per decifrare questo archivio!');
+                showLockError('Password / Master Password errata per decifrare questo archivio!');
                 return;
             }
             credentials = JSON.parse(decryptedJson) || [];
@@ -991,43 +992,8 @@
         showToast('Cassaforte Cloud sbloccata!');
     }
 
-    function unlockLocalOnly(inputKey) {
-        const existingCheck = localStorage.getItem(VAULT_CHECK_KEY);
-        if (!existingCheck) {
-            localStorage.setItem(VAULT_CHECK_KEY, encryptText('CASSAFORTE_OK', inputKey));
-            currentMasterKey = inputKey;
-            credentials = defaultData;
-            saveToStorage();
-            document.getElementById('lockScreen').style.display = 'none';
-            updateBiometricButtons();
-            renderCards();
-            showToast('Cassaforte creata e cifrata!');
-            return;
-        }
-
-        if (decryptText(existingCheck, inputKey) !== 'CASSAFORTE_OK') {
-            showLockError('Master Password errata! Riprova.');
-            return;
-        }
-
-        currentMasterKey = inputKey;
-        const encryptedData = localStorage.getItem(VAULT_STORAGE_KEY);
-        if (encryptedData) {
-            try {
-                credentials = JSON.parse(decryptText(encryptedData, currentMasterKey)) || [];
-            } catch (e) {
-                credentials = [];
-            }
-        }
-        document.getElementById('lockScreen').style.display = 'none';
-        updateBiometricButtons();
-        renderCards();
-        showToast('Cassaforte sbloccata!');
-    }
-
     function lockVault() {
         currentMasterKey = null;
-        credentials = [];
         visiblePasswords = {};
         document.getElementById('cardsGrid').innerHTML = '';
         initLockScreen();
@@ -1038,6 +1004,9 @@
         const jsonStr = JSON.stringify(credentials);
         const cipher = encryptText(jsonStr, currentMasterKey);
         localStorage.setItem(VAULT_STORAGE_KEY, cipher);
+        if (currentSessionEmail) {
+            localStorage.setItem('nik_vault_data_' + currentSessionEmail, cipher);
+        }
 
         if (isFirebaseConfigured && fbDb && currentUserUid) {
             await fbDb.ref(`users/${currentUserUid}/vault`).set(cipher);
@@ -1181,7 +1150,7 @@
                     <span><i class="fa-solid ${reminderInfo.icon}"></i> ${reminderInfo.text}</span>
                     ${reminderInfo.canRemind ? `
                     <div style="display: flex; gap: 6px; margin-top: 6px; width: 100%;">
-                        <button type="button" class="btn-gen" style="padding: 5px 10px; font-size: 0.75rem;" onclick="editCredential(${item.id})">
+                        <button type="button" class="btn-gen" style="padding: 5px 10px; font-size: 0.75rem;" onclick="requestProtectedAction('edit', ${item.id})">
                             Cambia ora
                         </button>
                         <button type="button" class="btn-cancel" style="padding: 5px 10px; font-size: 0.75rem;" onclick="bypassReminder(${item.id})">
@@ -1195,30 +1164,35 @@
             grid.appendChild(card);
         });
     }
-    
+
     let pendingProtectedAction = null;
     let pendingProtectedId = null;
 
     function requestProtectedAction(actionType, id) {
         if (actionType === 'eye' && visiblePasswords[id]) {
-            togglePassword(id);
+            visiblePasswords[id] = false;
+            renderCards();
             return;
         }
         pendingProtectedAction = actionType;
         pendingProtectedId = id;
+        const modal = document.getElementById('stepUpModal');
         document.getElementById('stepUpTitle').innerText = actionType === 'eye' ? 'Mostra Password' : 'Modifica Credenziale';
         document.getElementById('stepUpSecretInput').value = '';
         document.getElementById('stepUpError').style.display = 'none';
         const hasCred = localStorage.getItem(BIO_CRED_KEY) && localStorage.getItem(BIO_SECRET_KEY);
         document.getElementById('stepUpBioBtn').style.display = (window.PublicKeyCredential && navigator.credentials && hasCred) ? 'flex' : 'none';
-        document.getElementById('stepUpModal').classList.add('active');
-        setTimeout(() => document.getElementById('stepUpSecretInput').focus(), 100);
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+        setTimeout(() => document.getElementById('stepUpSecretInput').focus(), 80);
     }
 
     function closeStepUpModal() {
         pendingProtectedAction = null;
         pendingProtectedId = null;
-        document.getElementById('stepUpModal').classList.remove('active');
+        const modal = document.getElementById('stepUpModal');
+        modal.classList.remove('active');
+        modal.style.display = 'none';
     }
 
     function runVerifiedAction() {
@@ -1226,28 +1200,33 @@
         const id = pendingProtectedId;
         closeStepUpModal();
         if (action === 'eye') {
-            togglePassword(id);
+            visiblePasswords[id] = true;
+            renderCards();
         } else if (action === 'edit') {
             editCredential(id);
         }
     }
 
-    ffunction confirmStepUpPin() {
-        const val = document.getElementById('stepUpSecretInput').value;
-        const email = document.getElementById('authEmail').value.trim();
-        const item = credentials.find(c => c.id === pendingProtectedId);
+    function confirmStepUpPin() {
+        const rawVal = document.getElementById('stepUpSecretInput').value || '';
+        const val = rawVal.trim();
+        const email = (document.getElementById('authEmail').value || currentSessionEmail || '').trim();
+        const item = credentials.find(c => String(c.id) === String(pendingProtectedId));
         const derivedInput = email ? getDerivedVaultKey(email, val) : '';
-        const matchesMaster = currentMasterKey && derivedInput === currentMasterKey;
-        const matchesItemSecret = item && item.password && val === item.password;
+        const matchesDerived = Boolean(currentMasterKey && derivedInput === currentMasterKey);
+        const matchesPlainSession = Boolean(lastSessionPlainPass && val.toLowerCase() === lastSessionPlainPass.toLowerCase());
+        const itemPass = item && item.password ? String(item.password).trim() : '';
+        const matchesItemSecret = Boolean(itemPass && (val === itemPass || val.toLowerCase() === itemPass.toLowerCase()));
 
-        if (val && (matchesMaster || matchesItemSecret)) {
+        if (val && (matchesDerived || matchesPlainSession || matchesItemSecret)) {
             runVerifiedAction();
         } else {
             const err = document.getElementById('stepUpError');
-            err.innerText = 'Password o PIN non corretti.';
+            err.innerText = 'PIN o Password non corretti.';
             err.style.display = 'block';
         }
     }
+
     async function confirmStepUpBiometric() {
         const rawIdBase64 = localStorage.getItem(BIO_CRED_KEY);
         const encSecret = localStorage.getItem(BIO_SECRET_KEY);
@@ -1275,11 +1254,6 @@
             errorBox.innerText = 'Verifica biometrica annullata o non riuscita.';
             errorBox.style.display = 'block';
         }
-    }
-
-    function togglePassword(id) {
-        visiblePasswords[id] = !visiblePasswords[id];
-        renderCards();
     }
 
     function copyText(text, message) {
@@ -1317,7 +1291,7 @@
     }
 
     function editCredential(id) {
-        const item = credentials.find(c => c.id === id);
+        const item = credentials.find(c => String(c.id) === String(id));
         if (!item) return;
 
         document.getElementById('modalTitle').innerText = 'Modifica Credenziale';
@@ -1350,7 +1324,7 @@
         }
 
         if (id) {
-            const index = credentials.findIndex(c => c.id == id);
+            const index = credentials.findIndex(c => String(c.id) === String(id));
             if (index !== -1) {
                 const oldPass = credentials[index].password;
                 const passChanged = oldPass !== password;
@@ -1391,7 +1365,7 @@
 
     function deleteCredential(id) {
         if (confirm('Sei sicuro di voler eliminare questa password?')) {
-            credentials = credentials.filter(c => c.id !== id);
+            credentials = credentials.filter(c => String(c.id) !== String(id));
             saveToStorage();
             renderCards();
             showToast('Eliminata!');
@@ -1460,17 +1434,13 @@
 
     function escapeHtml(text) {
         if (!text) return '';
-        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function escapeQuotes(text) {
         if (!text) return '';
-        return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        return String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
-   
-    const EMAILJS_PUBLIC_KEY = ""; // Opzionale: inserisci la tua Public Key di EmailJS
-    const EMAILJS_SERVICE_ID = ""; // Opzionale: inserisci il tuo Service ID di EmailJS
-    const EMAILJS_TEMPLATE_ID = ""; // Opzionale: inserisci il tuo Template ID di EmailJS
 
     function sendAccessNotification(userEmail) {
         const nowText = new Date().toLocaleString('it-IT');
@@ -1481,21 +1451,6 @@
                 device: navigator.userAgent
             }).catch(() => {});
         }
-        if (!EMAILJS_PUBLIC_KEY || !EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID) return;
-
-        fetch('https://api.emailjs.com/api/v1.0/email/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                service_id: EMAILJS_SERVICE_ID,
-                template_id: EMAILJS_TEMPLATE_ID,
-                user_id: EMAILJS_PUBLIC_KEY,
-                template_params: {
-                    to_email: userEmail,
-                    login_time: nowText
-                }
-            })
-        }).catch(() => {});
     }
 
     initLockScreen();
