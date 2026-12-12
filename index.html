@@ -631,7 +631,27 @@
     </div>
 </div>
 
-<div id="stepUpSecretInput">
+<div class="modal-overlay" id="stepUpModal" style="z-index: 2500;">
+    <div class="modal" style="max-width: 380px; text-align: center;">
+        <div class="modal-header" style="margin-bottom: 12px;">
+            <h3 id="stepUpTitle">Verifica identità</h3>
+            <button type="button" class="icon-btn" onclick="closeStepUpModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p id="stepUpDesc" style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 14px;">
+            Inserisci la tua Password / Master Password oppure usa la biometria.
+        </p>
+        <input type="password" id="stepUpSecretInput" class="form-control" placeholder="Inserisci Password / Master Password" style="margin-bottom: 12px; text-align: center;" onkeydown="if(event.key==='Enter') confirmStepUpPin()">
+        <button type="button" class="btn-save" style="width: 100%; margin-bottom: 8px;" onclick="confirmStepUpPin()">
+            <i class="fa-solid fa-key"></i> Conferma
+        </button>
+        <button type="button" id="stepUpBioBtn" class="btn-add" style="width: 100%; justify-content: center; background: #10b981; box-shadow: none; display: none;" onclick="confirmStepUpBiometric()">
+            <i class="fa-solid fa-fingerprint"></i> Verifica con Impronta / Biometria
+        </button>
+        <p id="stepUpError" style="color: var(--danger); font-size: 0.82rem; margin-top: 10px; display: none;"></p>
+    </div>
+</div>
+
+<div id="toast" class="toast">
     <i class="fa-solid fa-circle-check"></i> <span id="toastMsg">Copiato negli appunti!</span>
 </div>
 
@@ -1212,7 +1232,7 @@
         }
     }
 
-    function confirmStepUpPin() {
+    ffunction confirmStepUpPin() {
         const val = document.getElementById('stepUpSecretInput').value;
         const email = document.getElementById('authEmail').value.trim();
         const item = credentials.find(c => c.id === pendingProtectedId);
@@ -1228,7 +1248,6 @@
             err.style.display = 'block';
         }
     }
-
     async function confirmStepUpBiometric() {
         const rawIdBase64 = localStorage.getItem(BIO_CRED_KEY);
         const encSecret = localStorage.getItem(BIO_SECRET_KEY);
