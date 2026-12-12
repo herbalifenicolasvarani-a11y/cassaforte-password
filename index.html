@@ -16,6 +16,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    
     <style>
         :root {
             --bg-color: #0f172a;
@@ -514,7 +516,6 @@
             </div>
             <div class="logo-text">
                 <h1>Cassaforte Personale</h1>
-                <p id="syncStatusText">Sincronizzazione Cloud & Crittografia AES-256</p>
             </div>
         </div>
         <div class="header-buttons">
@@ -524,6 +525,13 @@
             <button type="button" id="headerBioBtn" class="btn-add" style="background: #10b981; box-shadow: none; display: none;" onclick="registerBiometric()" title="Attiva sblocco con telefono">
                 <i class="fa-solid fa-fingerprint"></i> Biometria
             </button>
+            <button type="button" class="btn-add" style="background: #0284c7; box-shadow: none;" onclick="exportEncryptedBackup()" title="Salva file di backup cifrato">
+                <i class="fa-solid fa-file-export"></i> Backup
+            </button>
+            <button type="button" class="btn-add" style="background: #475569; box-shadow: none;" onclick="document.getElementById('importBackupFile').click()" title="Ripristina da file di backup cifrato">
+                <i class="fa-solid fa-file-import"></i> Ripristina
+            </button>
+            <input type="file" id="importBackupFile" accept=".txt,.json" style="display: none;" onchange="importEncryptedBackup(event)">
             <button type="button" class="btn-add" style="background: #334155; box-shadow: none;" onclick="lockVault()" title="Blocca subito">
                 <i class="fa-solid fa-lock"></i> Blocca
             </button>
@@ -996,6 +1004,74 @@
         visiblePasswords = {};
         document.getElementById('cardsGrid').innerHTML = '';
         initLockScreen();
+    }
+
+    function exportEncryptedBackup() {
+        if (!credentials || credentials.length === 0) {
+            alert('Non ci sono credenziali da esportare.');
+            return;
+        }
+        const backupKey = prompt('Scegli una Password / Chiave di Recupero per cifrare il file di backup (scrivila al sicuro):');
+        if (!backupKey || backupKey.trim().length < 4) {
+            alert('Inserisci una chiave di almeno 4 caratteri.');
+            return;
+        }
+
+        const payload = JSON.stringify({
+            exportedAt: new Date().toISOString(),
+            items: credentials
+        });
+        const cipher = encryptText(payload, backupKey.trim());
+        const blob = new Blob([cipher], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().split('T')[0];
+        a.href = url;
+        a.download = `cassaforte-backup-cifrato-${dateTag}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('File di backup cifrato scaricato!');
+    }
+
+    function importEncryptedBackup(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const cipherText = (e.target.result || '').trim();
+            if (!cipherText) {
+                alert('Il file selezionato è vuoto.');
+                return;
+            }
+            const backupKey = prompt('Inserisci la Password / Chiave di Recupero usata per questo backup:');
+            if (!backupKey) return;
+
+            const decrypted = decryptText(cipherText, backupKey.trim());
+            if (!decrypted) {
+                alert('Chiave di backup errata o file non valido.');
+                return;
+            }
+
+            try {
+                const parsed = JSON.parse(decrypted);
+                const importedItems = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : null);
+                if (!importedItems) {
+                    alert('Formato del backup non valido.');
+                    return;
+                }
+                credentials = importedItems;
+                saveToStorage();
+                renderCards();
+                showToast('Backup ripristinato con successo!');
+            } catch (err) {
+                alert('Errore durante la lettura del backup.');
+            }
+        };
+        reader.readAsText(file);
     }
 
     function exportEncryptedBackup() {
@@ -1531,7 +1607,16 @@
         }).catch(() => {});
     }
 
-    function sendAccessNotification(userEmail) {
+    const EMAILJS_PUBLIC_KEY = "vabBNWrM1U5Xo-7eD";
+    const EMAILJS_SERVICE_ID = "service_14o66av";
+    const EMAILJS_TEMPLATE_ID = "template_d6r9pba";
+    const ALERT_DEST_EMAIL = "nicolas_82l@libero.it";
+
+    if (typeof emailjs !== "undefined") {
+        emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+    }
+
+    function sendAccessNotification(userEmail, statusMsg = "Accesso effettuato") {
         const now = new Date();
         const nowText = now.toLocaleString('it-IT');
         if (isFirebaseConfigured && fbDb && currentUserUid) {
@@ -1542,6 +1627,15 @@
                 device: navigator.userAgent
             }).catch(() => {});
             cleanupOldAccessLogs(180);
+        }
+        if (typeof emailjs !== "undefined") {
+            emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+                to_email: ALERT_DEST_EMAIL,
+                status_msg: statusMsg,
+                attempted_email: userEmail,
+                login_time: nowText,
+                device_info: navigator.userAgent
+            }).catch((err) => console.error("Errore invio EmailJS:", err));
         }
     }
 
